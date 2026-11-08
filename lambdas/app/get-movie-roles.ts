@@ -1,6 +1,7 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
 import { GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import {
+  actorKey,
   ddb,
   isRoleItem,
   movieKey,
@@ -20,7 +21,18 @@ export const handler = async (
   if (movieId === undefined) {
     return response(400, { message: "movieID must be a positive integer" });
   }
-  try {
+  const actorId = parseId(event.queryStringParameters?.actor);
+  try {          
+    if (actorId !== undefined) {
+      const roleResult = await ddb.send(
+        new GetCommand({
+          TableName: tableName,
+          Key: { PK: movieKey(movieId), SK: actorKey(actorId) },
+        })
+      );
+      const roles = roleResult.Item ? [toRole(roleResult.Item)] : [];
+      return response(200, { data: roles });
+    }
     const queryResult = await ddb.send(
       new QueryCommand({
         TableName: tableName,
