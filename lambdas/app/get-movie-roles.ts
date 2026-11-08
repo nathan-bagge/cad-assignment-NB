@@ -3,6 +3,7 @@ import { GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import {
   actorKey,
   ddb,
+  isMovieItem,
   isRoleItem,
   movieKey,
   parseId,
@@ -21,7 +22,11 @@ export const handler = async (
   if (movieId === undefined) {
     return response(400, { message: "movieID must be a positive integer" });
   }
-  const actorId = parseId(event.queryStringParameters?.actor);
+  const actorParam = event.queryStringParameters?.actor;
+  const actorId = parseId(actorParam);
+  if (actorParam !== undefined && actorId === undefined) {
+    return response(400, { message: "actor must be a positive integer" });
+  }
   try {          
     if (actorId !== undefined) {
       const roleResult = await ddb.send(
@@ -30,8 +35,12 @@ export const handler = async (
           Key: { PK: movieKey(movieId), SK: actorKey(actorId) },
         })
       );
-      const roles = roleResult.Item ? [toRole(roleResult.Item)] : [];
-      return response(200, { data: roles });
+      if (!roleResult.Item) {
+        return response(404, {
+          message: `Actor ${actorId} has no role in movie ${movieId}`,
+        });
+      }
+      return response(200, { data: [toRole(roleResult.Item)] });
     }
     const queryResult = await ddb.send(
       new QueryCommand({
@@ -43,6 +52,9 @@ export const handler = async (
     );
 
     const resultItems = queryResult.Items ?? [];
+    if (!resultItems.some(isMovieItem)) {
+      return response(404, { message: `Movie ${movieId} not found` });
+    }
     return response(200, { data: resultItems.filter(isRoleItem).map(toRole) });
   } catch (err) {
     console.error("DynamoDB error:", err);
