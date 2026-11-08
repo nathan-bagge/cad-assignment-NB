@@ -48,6 +48,16 @@ export const handler = async (
       );
       if (roleResult.Item) {
         actor = { ...actor, roleDescription: roleResult.Item.roleDescription };
+      } else {
+        const movieResult = await ddb.send(
+          new GetCommand({
+            TableName: tableName,
+            Key: { PK: movieKey(movieId), SK: movieKey(movieId) },
+          })
+        );
+        if (!movieResult.Item) {
+          return response(404, { message: `Movie ${movieId} not found` });
+        }
       }
     }
     return response(200, { data: actor });
