@@ -95,7 +95,7 @@ export class AppApiStack extends cdk.Stack {
     // Routes
     const moviesResource = api.root.addResource('movies');
     moviesResource.addResource('roles')
-      .addMethod('POST', new apig.LambdaIntegration(addMovieRoleFn));
+      .addMethod('POST', new apig.LambdaIntegration(addMovieRoleFn), { apiKeyRequired: true});
 
     const movieRolesResource = moviesResource.addResource('{movieID}').addResource('roles');
     movieRolesResource.addMethod('GET', new apig.LambdaIntegration(getMovieRolesFn), userAuth);
@@ -104,5 +104,14 @@ export class AppApiStack extends cdk.Stack {
       .addResource('actors')
       .addResource('{actorID}')
       .addMethod('GET', new apig.LambdaIntegration(getActorFn), userAuth);
+    
+   // API key & usage plan, based on the CDK API Gateway docs ("Usage Plan & API Keys")
+    const apiKey = api.addApiKey('AdminApiKey')
+    const usagePlan = api.addUsagePlan('AdminUsagePlan', {
+      apiStages: [{ api, stage: api.deploymentStage }],
+    });
+    usagePlan.addApiKey(apiKey);
+
+    new cdk.CfnOutput(this, 'AdminApiKey', {value: apiKey.keyId});
   }
 }
