@@ -10,6 +10,7 @@ export const handler = async (
   logRequest(event);
   const body = parseJsonObject(event);
   if (isResponse(body)) return body;
+  // Validate the request body
   const invalidFields = [
     ...["movieId", "actorId"].filter(
       (f) => !Number.isInteger(body[f]) || (body[f] as number) < 1
@@ -18,7 +19,7 @@ export const handler = async (
       (f) => typeof body[f] !== "string" || body[f] === ""
     ),
   ];
-    if (invalidFields.length) {
+  if (invalidFields.length) {
     return response(400, { message: `Missing or invalid fields: ${invalidFields.join(", ")}` });
   }
 
@@ -30,6 +31,7 @@ export const handler = async (
   };
 
   try {
+    // Save the role only if the movie and actor exist
     await ddb.send(
       new TransactWriteCommand({
         TransactItems: [
@@ -48,7 +50,7 @@ export const handler = async (
             },
           },
           {
-              Put: {
+            Put: {
               TableName: tableName,
               Item: { PK: movieKey(role.movieId), SK: actorKey(role.actorId), ...role },
             },
@@ -59,15 +61,15 @@ export const handler = async (
 
     return response(201, { message: "Role added", data: role });
   } catch (err) {
-        if ((err as Error).name === "TransactionCanceledException") {
+    if ((err as Error).name === "TransactionCanceledException") {
       return response(404, {
         message: `Movie ${role.movieId} or actor ${role.actorId} not found`,
       });
     }
+    // Log the error to CloudWatch, but don't send its details to the user.
     console.error("DynamoDB error:", err);
     return response(500, {
       message: "Internal server error",
-      error: err,
     });
   }
 };

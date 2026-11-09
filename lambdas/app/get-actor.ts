@@ -39,7 +39,8 @@ export const handler = async (
       return response(404, { message: `Actor ${actorId} not found` });
     }
     let actor: Actor & { roleDescription?: string } = toActor(actorResult.Item);
-      if (movieId !== undefined) {
+    // Add the actor's role description if a movie ID is given
+    if (movieId !== undefined) {
       const roleResult = await ddb.send(
         new GetCommand({
           TableName: tableName,
@@ -49,6 +50,7 @@ export const handler = async (
       if (roleResult.Item) {
         actor = { ...actor, roleDescription: roleResult.Item.roleDescription };
       } else {
+        // If no role found, check the movie exists
         const movieResult = await ddb.send(
           new GetCommand({
             TableName: tableName,
@@ -62,7 +64,8 @@ export const handler = async (
     }
     return response(200, { data: actor });
   } catch (err) {
+    // Log the error to CloudWatch, but don't send its details to the user.
     console.error("DynamoDB error:", err);
-    return response(500, { message: "Internal server error", error: err });
+    return response(500, { message: "Internal server error" });
   }
 };

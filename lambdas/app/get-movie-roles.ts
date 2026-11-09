@@ -27,7 +27,8 @@ export const handler = async (
   if (actorParam !== undefined && actorId === undefined) {
     return response(400, { message: "actor must be a positive integer" });
   }
-  try {          
+  try {
+    // Fetch the single role by its key
     if (actorId !== undefined) {
       const roleResult = await ddb.send(
         new GetCommand({
@@ -47,20 +48,20 @@ export const handler = async (
         TableName: tableName,
         KeyConditionExpression: "PK = :pk",
         ExpressionAttributeValues: { ":pk": movieKey(movieId) },
-        // ExclusiveStartKey: lastKey,
       })
     );
 
     const resultItems = queryResult.Items ?? [];
+    // No movie item means the movie doesn't exist
     if (!resultItems.some(isMovieItem)) {
       return response(404, { message: `Movie ${movieId} not found` });
     }
     return response(200, { data: resultItems.filter(isRoleItem).map(toRole) });
   } catch (err) {
+    // Log the error to CloudWatch, but don't send its details to the user.
     console.error("DynamoDB error:", err);
     return response(500, {
       message: "Internal server error",
-      error: err,
     });
   }
 };
