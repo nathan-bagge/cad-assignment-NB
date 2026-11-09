@@ -10,6 +10,17 @@ export const handler = async (
   logRequest(event);
   const body = parseJsonObject(event);
   if (isResponse(body)) return body;
+  const invalidFields = [
+    ...["movieId", "actorId"].filter(
+      (f) => !Number.isInteger(body[f]) || (body[f] as number) < 1
+    ),
+    ...["roleName", "roleDescription"].filter(
+      (f) => typeof body[f] !== "string" || body[f] === ""
+    ),
+  ];
+    if (invalidFields.length) {
+    return response(400, { message: `Missing or invalid fields: ${invalidFields.join(", ")}` });
+  }
 
   const role: Role = {
     movieId: body.movieId as number,
@@ -48,6 +59,11 @@ export const handler = async (
 
     return response(201, { message: "Role added", data: role });
   } catch (err) {
+        if ((err as Error).name === "TransactionCanceledException") {
+      return response(404, {
+        message: `Movie ${role.movieId} or actor ${role.actorId} not found`,
+      });
+    }
     console.error("DynamoDB error:", err);
     return response(500, {
       message: "Internal server error",
