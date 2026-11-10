@@ -112,6 +112,6 @@ export class AppApiStack extends cdk.Stack {
     });
     usagePlan.addApiKey(apiKey);
 
-    new cdk.CfnOutput(this, 'AdminApiKey', { value: apiKey.keyId });
+    new cdk.CfnOutput(this, 'AdminApiKeyId', { value: apiKey.keyId });
   }
 }

@@ -4,6 +4,7 @@ import { actorKey, ddb, movieKey, type Role, tableName } from "../shared/db";
 import { isResponse, parseJsonObject, response } from "../shared/http";
 import { logRequest } from "../shared/request-logger";
 
+// POST /movies/roles  { movieId, actorId, roleName, roleDescription }
 export const handler = async (
   event: APIGatewayProxyEvent
 ): Promise<APIGatewayProxyResult> => {
@@ -68,8 +69,6 @@ export const handler = async (
     }
     // Log the error to CloudWatch, but don't send its details to the user.
     console.error("DynamoDB error:", err);
-    return response(500, {
-      message: "Internal server error",
-    });
+    return response(500, { message: "Internal server error" });
   }
 };

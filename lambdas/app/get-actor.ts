@@ -1,17 +1,16 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
-import { GetCommand } from "@aws-sdk/lib-dynamodb";
 import {
   actorKey,
   movieKey,
-  ddb,
   parseId,
-  tableName,
   toActor,
   type Actor,
+  getItem,
 } from "../shared/db";
 import { response } from "../shared/http";
 import { logRequest } from "../shared/request-logger";
 
+// GET /actors/{actorID}?[movie=movieID]
 export const handler = async (
   event: APIGatewayProxyEvent
 ): Promise<APIGatewayProxyResult> => {
@@ -28,36 +27,20 @@ export const handler = async (
     return response(400, { message: "movie must be a positive integer" });
   }
   try {
-    const actorResult = await ddb.send(
-      new GetCommand({
-        TableName: tableName,
-        Key: { PK: actorKey(actorId), SK: actorKey(actorId) },
-      })
-    );
-
-    if (!actorResult.Item) {
+     const actorItem = await getItem(actorKey(actorId), actorKey(actorId));
+    if (!actorItem) {
       return response(404, { message: `Actor ${actorId} not found` });
     }
-    let actor: Actor & { roleDescription?: string } = toActor(actorResult.Item);
+    let actor: Actor & { roleDescription?: string } = toActor(actorItem);
     // Add the actor's role description if a movie ID is given
     if (movieId !== undefined) {
-      const roleResult = await ddb.send(
-        new GetCommand({
-          TableName: tableName,
-          Key: { PK: movieKey(movieId), SK: actorKey(actorId) },
-        })
-      );
-      if (roleResult.Item) {
-        actor = { ...actor, roleDescription: roleResult.Item.roleDescription };
+      const role = await getItem(movieKey(movieId), actorKey(actorId));
+      if (role) {
+        actor = { ...actor, roleDescription: role.roleDescription };
       } else {
         // If no role found, check the movie exists
-        const movieResult = await ddb.send(
-          new GetCommand({
-            TableName: tableName,
-            Key: { PK: movieKey(movieId), SK: movieKey(movieId) },
-          })
-        );
-        if (!movieResult.Item) {
+        const movie = await getItem(movieKey(movieId), movieKey(movieId));
+        if (!movie) {
           return response(404, { message: `Movie ${movieId} not found` });
         }
       }

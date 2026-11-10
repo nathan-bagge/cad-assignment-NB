@@ -1,5 +1,5 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
-import { GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { QueryCommand } from "@aws-sdk/lib-dynamodb";
 import {
   actorKey,
   ddb,
@@ -9,10 +9,12 @@ import {
   parseId,
   tableName,
   toRole,
+  getItem,
 } from "../shared/db";
 import { response } from "../shared/http";
 import { logRequest } from "../shared/request-logger";
 
+// GET /movies/{movieID}/roles?[actor=actorID]
 export const handler = async (
   event: APIGatewayProxyEvent
 ): Promise<APIGatewayProxyResult> => {
@@ -30,18 +32,13 @@ export const handler = async (
   try {
     // Fetch the single role by its key
     if (actorId !== undefined) {
-      const roleResult = await ddb.send(
-        new GetCommand({
-          TableName: tableName,
-          Key: { PK: movieKey(movieId), SK: actorKey(actorId) },
-        })
-      );
-      if (!roleResult.Item) {
+      const role = await getItem(movieKey(movieId), actorKey(actorId));
+      if (!role) {
         return response(404, {
           message: `Actor ${actorId} has no role in movie ${movieId}`,
         });
       }
-      return response(200, { data: [toRole(roleResult.Item)] });
+      return response(200, { data: [toRole(role)] });
     }
     const queryResult = await ddb.send(
       new QueryCommand({
@@ -60,8 +57,6 @@ export const handler = async (
   } catch (err) {
     // Log the error to CloudWatch, but don't send its details to the user.
     console.error("DynamoDB error:", err);
-    return response(500, {
-      message: "Internal server error",
-    });
+    return response(500, { message: "Internal server error"});
   }
 };
